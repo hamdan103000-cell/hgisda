@@ -1,0 +1,226 @@
+--[[
+    Script Name: OLD GANG SCRIPT (PUBLIC WHITELIST)
+    - Features: Full ESP, Whitelist Toggle, Graphics Options
+    - Update: Whitelist management is now open for EVERYONE.
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local Lighting = game:GetService("Lighting")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- الإعدادات
+local ESP_Enabled = true
+local ShowNames_Enabled = true
+local HighGraphics_Enabled = false
+local LowGraphics_Enabled = false
+local Whitelist = {}
+local FileName = "OldGang_Whitelist.json"
+
+--- نظام الجرافيكس ---
+local function ResetLighting()
+    for _, obj in ipairs(Lighting:GetChildren()) do
+        if obj:IsA("Sky") or obj:IsA("Atmosphere") or obj.Name == "LowResEffect" then
+            obj:Destroy()
+        end
+    end
+    Lighting.GlobalShadows = true
+end
+
+local function ApplyGraphics()
+    ResetLighting()
+    if HighGraphics_Enabled then
+        local Sky = Instance.new("Sky", Lighting)
+        Sky.SkyboxBk = "rbxassetid://6444884337"
+        Sky.SkyboxDn = "rbxassetid://6444884785"
+        Sky.SkyboxFt = "rbxassetid://6444884337"
+        Sky.SkyboxLf = "rbxassetid://6444884337"
+        Sky.SkyboxRt = "rbxassetid://6444884337"
+        Sky.SkyboxUp = "rbxassetid://6444884785"
+        Instance.new("Atmosphere", Lighting).Density = 0.3
+    elseif LowGraphics_Enabled then
+        Lighting.GlobalShadows = false
+        if settings().Rendering then settings().Rendering.QualityLevel = 1 end
+    end
+end
+
+--- وظائف الحفظ (Save/Load) ---
+local function SaveWhitelist()
+    local data = {}
+    for id, val in pairs(Whitelist) do
+        if val then table.insert(data, tostring(id)) end
+    end
+    pcall(function() writefile(FileName, HttpService:JSONEncode(data)) end)
+end
+
+local function LoadWhitelist()
+    if isfile and isfile(FileName) then
+        local success, data = pcall(function() return HttpService:JSONDecode(readfile(FileName)) end)
+        if success then
+            for _, id in ipairs(data) do
+                Whitelist[tonumber(id)] = true
+            end
+        end
+    end
+end
+
+LoadWhitelist()
+
+--- الواجهة (GUI) ---
+local GUI = Instance.new("ScreenGui")
+GUI.Name = "OldGang_Public_GUI"
+GUI.ResetOnSpawn = false
+GUI.Parent = game.CoreGui
+
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.new(0, 260, 0, 300) 
+Frame.Position = UDim2.new(0.5, -130, 0.5, -150)
+Frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+Frame.Active = true
+Frame.Draggable = true
+Frame.Parent = GUI
+Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 10)
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 45)
+Title.BackgroundTransparency = 1
+Title.Text = "OLD GANG MENU"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.Parent = Frame
+
+local function CreateButton(text, pos, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -30, 0, 35)
+    btn.Position = UDim2.new(0, 15, 0, pos)
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.GothamMedium
+    btn.TextSize = 14
+    btn.Parent = Frame
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    btn.MouseButton1Click:Connect(function() callback(btn) end)
+    return btn
+end
+
+-- الأزرار الأساسية (متاحة للجميع)
+CreateButton("ESP: ON", 60, function(b) 
+    ESP_Enabled = not ESP_Enabled 
+    b.Text = "ESP: " .. (ESP_Enabled and "ON" or "OFF")
+end)
+
+CreateButton("Names: ON", 105, function(b) 
+    ShowNames_Enabled = not ShowNames_Enabled 
+    b.Text = "Names: " .. (ShowNames_Enabled and "ON" or "OFF")
+end)
+
+CreateButton("High Graphics: OFF", 150, function(b)
+    HighGraphics_Enabled = not HighGraphics_Enabled
+    LowGraphics_Enabled = false
+    ApplyGraphics()
+    b.Text = "High Graphics: " .. (HighGraphics_Enabled and "ON" or "OFF")
+end)
+
+--- نافذة الوايت ليست ---
+local WLFrame = Instance.new("Frame")
+WLFrame.Size = UDim2.new(0, 200, 0, 300)
+WLFrame.Position = UDim2.new(1, 10, 0, 0)
+WLFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+WLFrame.Visible = false
+WLFrame.Parent = Frame
+Instance.new("UICorner", WLFrame)
+
+local WLTitle = Instance.new("TextLabel", WLFrame)
+WLTitle.Size = UDim2.new(1, 0, 0, 30)
+WLTitle.Text = "SELECT FRIENDS"
+WLTitle.TextColor3 = Color3.new(1,1,1)
+WLTitle.BackgroundTransparency = 1
+
+local Scroll = Instance.new("ScrollingFrame", WLFrame)
+Scroll.Size = UDim2.new(1, -10, 1, -40)
+Scroll.Position = UDim2.new(0, 5, 0, 35)
+Scroll.BackgroundTransparency = 1
+Scroll.CanvasSize = UDim2.new(0, 0, 0, 500)
+Scroll.ScrollBarThickness = 3
+Instance.new("UIListLayout", Scroll).Padding = UDim.new(0, 5)
+
+local function UpdateWLUI()
+    for _, child in ipairs(Scroll:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then
+            local pBtn = Instance.new("TextButton", Scroll)
+            pBtn.Size = UDim2.new(1, -5, 0, 30)
+            pBtn.Text = p.Name
+            pBtn.BackgroundColor3 = Whitelist[p.UserId] and Color3.fromRGB(0, 150, 0) or Color3.fromRGB(40, 40, 40)
+            pBtn.TextColor3 = Color3.new(1, 1, 1)
+            pBtn.MouseButton1Click:Connect(function()
+                Whitelist[p.UserId] = not Whitelist[p.UserId]
+                pBtn.BackgroundColor3 = Whitelist[p.UserId] and Color3.fromRGB(0, 150, 0) or Color3.fromRGB(40, 40, 40)
+                SaveWhitelist()
+            end)
+        end
+    end
+end
+
+-- زر الوايت ليست (يظهر الآن للجميع)
+CreateButton("Manage Whitelist", 195, function()
+    WLFrame.Visible = not WLFrame.Visible
+    if WLFrame.Visible then UpdateWLUI() end
+end)
+
+-- إغلاق/فتح الواجهة بـ RightShift
+UserInputService.InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.RightShift then
+        GUI.Enabled = not GUI.Enabled
+    end
+end)
+
+--- حلقة ESP ---
+RunService.RenderStepped:Connect(function()
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local char = player.Character
+            if not ESP_Enabled then
+                if char:FindFirstChild("ESPHighlight") then char.ESPHighlight:Destroy() end
+                if char:FindFirstChild("ESPText") then char.ESPText:Destroy() end
+                continue
+            end
+
+            local isWL = Whitelist[player.UserId]
+            local highlight = char:FindFirstChild("ESPHighlight") or Instance.new("Highlight", char)
+            highlight.Name = "ESPHighlight"
+            highlight.FillTransparency = 1 
+            highlight.OutlineColor = isWL and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+            
+            local textGui = char:FindFirstChild("ESPText") or Instance.new("BillboardGui", char)
+            if textGui.Name ~= "ESPText" then
+                textGui.Name = "ESPText"
+                textGui.Size = UDim2.new(0, 150, 0, 40)
+                textGui.AlwaysOnTop = true
+                textGui.ExtentsOffset = Vector3.new(0, 3, 0)
+                local label = Instance.new("TextLabel", textGui)
+                label.Size = UDim2.new(1, 0, 1, 0)
+                label.BackgroundTransparency = 1
+                label.Font = Enum.Font.GothamBold
+                label.TextSize = 12
+            end
+            
+            textGui.Enabled = ShowNames_Enabled
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hum and hrp then
+                textGui.Adornee = hrp
+                local dist = math.floor((hrp.Position - Camera.CFrame.Position).Magnitude)
+                textGui.TextLabel.Text = string.format("%s%s\n%d HP | %dm", (isWL and "[FRIEND] " or ""), player.Name, math.floor(hum.Health), dist)
+                textGui.TextLabel.TextColor3 = isWL and Color3.fromRGB(0, 255, 0) or Color3.new(1, 1, 1)
+            end
+        end
+    end
+end)
